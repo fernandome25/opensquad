@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import { readFile, readdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
-import { extname, join, resolve, dirname } from "node:path";
+import { extname, join, resolve, dirname, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { WebSocketServer, WebSocket } from "ws";
 import { watch } from "chokidar";
@@ -87,9 +87,22 @@ async function buildSnapshot() {
 
 async function serveStatic(req, res) {
   let urlPath = req.url.split("?")[0];
+  try {
+    urlPath = decodeURIComponent(urlPath);
+  } catch {
+    res.writeHead(400).end("Bad Request");
+    return;
+  }
+
   if (urlPath === "/") urlPath = "/index.html";
 
-  let filePath = join(DIST, urlPath);
+  const requestedPath = resolve(DIST, `.${urlPath}`);
+  if (requestedPath !== DIST && !requestedPath.startsWith(`${DIST}${sep}`)) {
+    res.writeHead(403).end("Forbidden");
+    return;
+  }
+
+  let filePath = requestedPath;
 
   if (!existsSync(filePath)) {
     filePath = join(DIST, "index.html"); // SPA fallback
@@ -204,6 +217,6 @@ function handleRemove(filePath) {
 // ── Start ───────────────────────────────────────────────────────────────
 
 server.listen(PORT, () => {
-  console.log(`nhande-agentes listening on :`);
+  console.log(`nhande-agentes listening on :${PORT}`);
   console.log(`squads dir: ${SQUADS_DIR}`);
 });
